@@ -107,9 +107,10 @@ def build_links_embed() -> Embed:
     return set_source(
         make_embed(
             title='Hive.Pizza',
-            description=(
-                'Support the project with these referral links.\n\n'
-                + lines),
+            description='\n\n'.join((
+                'Support the project with these referral links.',
+                lines,
+            )),
         ),
         'hive.pizza',
         'https://hive.pizza',
