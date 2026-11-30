@@ -7,6 +7,7 @@ from utils import (
     get_hive_internal_hbd_price,
     get_token_price_he_cg,
     make_embed,
+    normalize_ticker,
     BRAND_COLOR,
     FOOTER_TEXT,
     FOOTER_ICON,
@@ -196,6 +197,27 @@ class TestGetHiveInternalHbdPrice:
 
 
 # ---------------------------------------------------------------------------
+# normalize_ticker
+# ---------------------------------------------------------------------------
+
+class TestNormalizeTicker:
+    def test_double_leading_dollar(self):
+        assert normalize_ticker('$$HIVE') == 'HIVE'
+
+    def test_single_leading_dollar(self):
+        assert normalize_ticker('$HIVE') == 'HIVE'
+
+    def test_no_dollar(self):
+        assert normalize_ticker('HIVE') == 'HIVE'
+
+    def test_whitespace_and_dollars(self):
+        assert normalize_ticker(' $$hive ') == 'hive'
+
+    def test_trailing_dollar_preserved(self):
+        assert normalize_ticker('HIVE$') == 'HIVE$'
+
+
+# ---------------------------------------------------------------------------
 # get_token_price_he_cg — coin alias mapping
 # ---------------------------------------------------------------------------
 
@@ -265,6 +287,15 @@ class TestGetTokenPriceCoinGecko:
         embed = get_token_price_he_cg('hive')
         assert 'CoinGecko' in embed.title
         assert '$0.35000' in embed.description
+
+    @patch('utils.get_coin_price')
+    def test_strips_leading_dollars_before_lookup(self, mock_price):
+        mock_price.return_value = (0.35, 2.5, 1000000)
+        for raw in ('$$HIVE', '$HIVE', 'HIVE', ' $$hive '):
+            mock_price.reset_mock()
+            embed = get_token_price_he_cg(raw)
+            mock_price.assert_called_with('hive')
+            assert embed.title == 'CoinGecko market info for $HIVE'
 
     @patch('utils.get_coin_price')
     def test_coin_not_found(self, mock_price):

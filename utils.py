@@ -59,9 +59,14 @@ def determine_native_token(ctx: Interaction,
     return GUILD_DEFAULT_SYMBOLS.get(guild_id, default_token_name)
 
 
+def normalize_ticker(coin: str) -> str:
+    """Strip surrounding whitespace and any leading $ from a ticker."""
+    return coin.strip().lstrip('$').strip()
+
+
 def get_token_price_he_cg(coin: str) -> Embed:
     """Get prices of token from Hive-Engine or CoinGecko."""
-    coin = coin.lower()
+    coin = normalize_ticker(coin).lower()
 
     if coin == 'eth':
         coin = 'ethereum'
