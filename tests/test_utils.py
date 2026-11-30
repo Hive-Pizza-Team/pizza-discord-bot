@@ -123,7 +123,11 @@ class TestGetCoinPrice:
         mock_cg = MagicMock()
         mock_cg_cls.return_value = mock_cg
         mock_cg.get_price.return_value = {
-            'hive': {'usd': 0.35, 'usd_24h_change': 2.5, 'usd_24h_vol': 1000000}
+            'hive': {
+                'usd': 0.35,
+                'usd_24h_change': 2.5,
+                'usd_24h_vol': 1000000,
+            }
         }
         price, change, vol = get_coin_price('hive')
         assert price == 0.35
@@ -180,7 +184,8 @@ class TestGetHiveInternalHbdPrice:
         mock_hive.get_median_price.return_value = 0.35
 
         mock_market = MagicMock()
-        mock_market.ticker.return_value = {'latest': 2.857}  # ~2.857 HIVE per HBD
+        # ~2.857 HIVE per HBD
+        mock_market.ticker.return_value = {'latest': 2.857}
 
         with patch('beem.market.Market', return_value=mock_market):
             result = get_hive_internal_hbd_price()
@@ -222,11 +227,13 @@ class TestNormalizeTicker:
 # ---------------------------------------------------------------------------
 
 class TestGetTokenPriceHeCgAliases:
-    """Verify coin shorthand aliases resolve correctly via the CoinGecko path."""
+    """Verify coin shorthand aliases resolve via CoinGecko."""
 
     def _patch_token_not_found(self):
         import hiveengine.exceptions
-        return patch('utils.Token', side_effect=hiveengine.exceptions.TokenDoesNotExists)
+        return patch(
+            'utils.Token',
+            side_effect=hiveengine.exceptions.TokenDoesNotExists)
 
     @patch('utils.get_coin_price')
     def test_eth_alias(self, mock_price):
@@ -279,7 +286,9 @@ class TestGetTokenPriceHeCgAliases:
 class TestGetTokenPriceCoinGecko:
     def _patch_token_not_found(self):
         import hiveengine.exceptions
-        return patch('utils.Token', side_effect=hiveengine.exceptions.TokenDoesNotExists)
+        return patch(
+            'utils.Token',
+            side_effect=hiveengine.exceptions.TokenDoesNotExists)
 
     @patch('utils.get_coin_price')
     def test_coingecko_embed_fields(self, mock_price):
@@ -316,7 +325,9 @@ class TestGetTokenPriceCoinGecko:
             embed = get_token_price_he_cg('HBD')
         field_names = [f.name for f in embed.fields]
         assert 'Hive Internal Market' in field_names
-        internal_field = next(f for f in embed.fields if f.name == 'Hive Internal Market')
+        internal_field = next(
+            f for f in embed.fields
+            if f.name == 'Hive Internal Market')
         assert 'HBD price' in internal_field.value
 
     @patch('utils.get_hive_internal_hbd_price')

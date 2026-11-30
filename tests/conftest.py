@@ -10,7 +10,10 @@ from unittest.mock import MagicMock
 # ---------------------------------------------------------------------------
 
 def _install_stubs():
-    """Insert lightweight stubs for beem / hiveengine / pycoingecko into sys.modules."""
+    """Insert lightweight stubs for beem / hiveengine / pycoingecko.
+
+    Stubs are placed into sys.modules.
+    """
 
     # -- beem --
     beem_mod = types.ModuleType("beem")
@@ -41,7 +44,8 @@ def _install_stubs():
     sys.modules["hiveengine.api"].Api = MagicMock
     sys.modules["hiveengine.market"] = types.ModuleType("hiveengine.market")
     sys.modules["hiveengine.market"].Market = MagicMock
-    sys.modules["hiveengine.tokenobject"] = types.ModuleType("hiveengine.tokenobject")
+    sys.modules["hiveengine.tokenobject"] = types.ModuleType(
+        "hiveengine.tokenobject")
     sys.modules["hiveengine.tokenobject"].Token = MagicMock
     sys.modules["hiveengine.wallet"] = types.ModuleType("hiveengine.wallet")
     sys.modules["hiveengine.wallet"].Wallet = MagicMock
