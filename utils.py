@@ -42,6 +42,32 @@ def make_embed(title: str = '', description: str = '',
     return embed
 
 
+def build_balance_embed(wallet: str, symbol: str,
+                        balances: Dict[str, float]) -> Embed:
+    """Build a Liquid/Staked/Delegation balance embed."""
+    balance = balances['balance']
+    staked = balances['staked']
+    delegation_in = balances['delegation_in']
+    delegation_out = balances['delegation_out']
+
+    embed = make_embed(
+        title='Balances for @%s' % wallet,
+        description='$%s' % symbol)
+    embed.add_field(name='Liquid', value='%0.3f' % (balance), inline=False)
+    embed.add_field(name='Staked', value='%0.3f' % (staked), inline=False)
+
+    if delegation_in > 0:
+        embed.add_field(name='Incoming Delegation', value='%0.3f' %
+                        (delegation_in), inline=False)
+    if delegation_out > 0:
+        embed.add_field(name='Outgoing Delegation', value='%0.3f' %
+                        (delegation_out), inline=False)
+
+    total = balance + staked + delegation_in - delegation_out
+    embed.add_field(name='Total', value='%0.3f' % (total), inline=False)
+    return embed
+
+
 def determine_native_token(ctx: Interaction,
                            default_token_name: str) -> str:
     """Return the default token symbol for this Discord server.
