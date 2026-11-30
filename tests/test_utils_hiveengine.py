@@ -18,7 +18,8 @@ class TestGetMarketHistory:
         ]
         result = get_market_history('PIZZA', market=mock_market)
         assert len(result) == 2
-        mock_market.get_trades_history.assert_called_once_with('PIZZA', limit=1000, offset=0)
+        mock_market.get_trades_history.assert_called_once_with(
+            'PIZZA', limit=1000, offset=0)
 
     def test_multi_page(self):
         mock_market = MagicMock()
@@ -73,7 +74,8 @@ class TestGetWalletBalances:
         result = get_wallet_balances('alice', api=mock_api)
         assert len(result) == 2
         mock_api.find.assert_called_once_with(
-            'tokens', 'balances', query={'account': 'alice'}, limit=1000, offset=0)
+            'tokens', 'balances',
+            query={'account': 'alice'}, limit=1000, offset=0)
 
     def test_multi_page(self):
         mock_api = MagicMock()
@@ -85,7 +87,7 @@ class TestGetWalletBalances:
         assert result[-1]['symbol'] == 'PAKX'
 
     def test_single_result_dict_unwrap(self):
-        """Api.find() returns a dict (not a list) when there is exactly one result."""
+        """Api.find() returns a dict when there is exactly one result."""
         mock_api = MagicMock()
         mock_api.find.return_value = {'symbol': 'PAKX', 'balance': '42'}
         result = get_wallet_balances('alice', api=mock_api)
@@ -93,7 +95,7 @@ class TestGetWalletBalances:
         assert result[0]['symbol'] == 'PAKX'
 
     def test_last_page_single_dict_unwrap(self):
-        """Last page has exactly 1 result — Api.find() returns a dict, not a list."""
+        """Last page has 1 result; Api.find() returns a dict."""
         mock_api = MagicMock()
         page1 = [{'symbol': f'TOK{i}', 'balance': '1'} for i in range(1000)]
         page2 = {'symbol': 'PAKX', 'balance': '42'}  # dict, not list

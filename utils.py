@@ -25,7 +25,9 @@ GUILD_DEFAULT_SYMBOLS: Dict[int, str] = {
 
 BRAND_COLOR = 0xf3722c
 FOOTER_TEXT = 'by hive.pizza team'
-FOOTER_ICON = 'https://hive.pizza/wp-content/uploads/2022/01/cropped-officialpizzalogo1-32x32.png'
+FOOTER_ICON = (
+    'https://hive.pizza/wp-content/uploads/2022/01/'
+    'cropped-officialpizzalogo1-32x32.png')
 
 
 def make_embed(title: str = '', description: str = '',

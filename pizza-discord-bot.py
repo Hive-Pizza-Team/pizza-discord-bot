@@ -21,9 +21,23 @@ from typing import Literal, Optional
 
 
 from config import load_config
-from utils import *
-from utils_hiveengine import *
-from utils_hive import *
+from utils import (
+    determine_native_token,
+    get_coin_price,
+    get_token_price_he_cg,
+    make_embed,
+)
+from utils_hive import (
+    get_hive_instance,
+    get_hive_power_delegations,
+)
+from utils_hiveengine import (
+    get_hiveengine_instance,
+    get_hiveengine_market_instance,
+    get_market_history,
+    get_token_holders,
+    get_wallet_balances,
+)
 
 load_dotenv()
 
@@ -41,7 +55,8 @@ DEFAULT_GIF_CATEGORY = 'PIZZA'
 
 async def update_bot_user_status(bot):
     """Update the bot's status."""
-    # last_price = float(get_market_history(symbol=DEFAULT_TOKEN_NAME)[-1]['price'])
+    # last_price = float(
+    #     get_market_history(symbol=DEFAULT_TOKEN_NAME)[-1]['price'])
     last_price_usd = round(get_coin_price()[0], 3)
 
     # from datetime import datetime
@@ -55,8 +70,11 @@ async def update_bot_user_status(bot):
     # seconds = (seconds_remaining % 60)
 
     if bot:
-        # await bot.change_presence(activity=discord.Game('HF28 ~ %dd %dh %dm %ds' % (days,hours,minutes,seconds)))
-        await bot.change_presence(activity=discord.Game('HIVE ~ $%.3f' % last_price_usd))
+        # await bot.change_presence(
+        #     activity=discord.Game(
+        #         'HF28 ~ %dd %dh %dm %ds' % (days, hours, minutes, seconds)))
+        await bot.change_presence(
+            activity=discord.Game('HIVE ~ $%.3f' % last_price_usd))
 
 intents = discord.Intents.default()
 # intents.message_content = True
@@ -143,7 +161,8 @@ async def bal(ctx: discord.Interaction, wallet: str, symbol: str = ''):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="bals", description="Print Hive-Engine wallet balances.")
+@bot.tree.command(
+    name="bals", description="Print Hive-Engine wallet balances.")
 @app_commands.describe(
     wallet='Hive wallet name, i.e. hive.pizza.'
 )
@@ -202,7 +221,9 @@ async def bals(ctx: discord.Interaction, wallet: str):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="price", description="Print Hive-Engine / CoinGecko market price info.")
+@bot.tree.command(
+    name="price",
+    description="Print Hive-Engine / CoinGecko market price info.")
 @app_commands.describe(
     symbol='Hive-Engine token symbol, i.e. PIZZA.',
 )
@@ -223,7 +244,10 @@ async def price(ctx: discord.Interaction, symbol: str = ''):
 async def gif(ctx: discord.Interaction, category: str = ''):
     """Drop a random GIF! Or choose a category of gifs."""
 
-    gif_set = GIF_DATA.get(category.lower(), GIF_DATA['pizza']) if category else GIF_DATA['pizza']
+    if category:
+        gif_set = GIF_DATA.get(category.lower(), GIF_DATA['pizza'])
+    else:
+        gif_set = GIF_DATA['pizza']
 
     gif_url = random.choice(gif_set)
     await ctx.response.send_message(gif_url)
@@ -236,7 +260,9 @@ async def info(ctx: discord.Interaction):
     await ctx.response.send_message(response)
 
 
-@bot.tree.command(name="tokenomics", description="Print Hive-Engine token distribution info.")
+@bot.tree.command(
+    name="tokenomics",
+    description="Print Hive-Engine token distribution info.")
 @app_commands.describe(
     symbol="Hive-Engine token symbol. i.e. PIZZA."
 )
@@ -252,7 +278,8 @@ async def tokenomics(ctx: discord.Interaction, symbol: str = ''):
         wallets = get_token_holders(
             symbol)
     except hiveengine.exceptions.TokenDoesNotExists:
-        await ctx.edit_original_response('Error: the Hive-Engine token symbol does not exist.')
+        await ctx.edit_original_response(
+            'Error: the Hive-Engine token symbol does not exist.')
         return
 
     total_wallets = len([x for x in wallets if float(
@@ -316,14 +343,27 @@ async def tokenomics(ctx: discord.Interaction, symbol: str = ''):
 %.4d wallets hold >=   1,000,000 $%s
 %.4d wallets hold >=  10,000,000 $%s
 %.4d wallets hold >= 100,000,000 $%s
-```''' % (total_wallets, symbol, wallets_20plus, symbol, wallets_200plus, symbol, wallets_1000plus, symbol, wallets_3000plus, symbol, wallets_5000plus, symbol, wallets_10000plus, symbol, wallets_100000plus, symbol, wallets_1000000plus, symbol, wallets_10000000plus, symbol, wallets_100000000plus, symbol)
+```''' % (
+        total_wallets, symbol,
+        wallets_20plus, symbol,
+        wallets_200plus, symbol,
+        wallets_1000plus, symbol,
+        wallets_3000plus, symbol,
+        wallets_5000plus, symbol,
+        wallets_10000plus, symbol,
+        wallets_100000plus, symbol,
+        wallets_1000000plus, symbol,
+        wallets_10000000plus, symbol,
+        wallets_100000000plus, symbol)
 
     embed = make_embed(title='$%s Token Distribution' %
                        symbol, description=message)
     await ctx.edit_original_response(embed=embed)
 
 
-@bot.tree.command(name="top10", description="Print Hive-Engine token rich list top 10.")
+@bot.tree.command(
+    name="top10",
+    description="Print Hive-Engine token rich list top 10.")
 @app_commands.describe(
     symbol="Hive-Engine token symbol. i.e. PIZZA."
 )
@@ -338,7 +378,8 @@ async def top10(ctx: discord.Interaction, symbol: str = ''):
         accounts = get_token_holders(
             symbol)
     except hiveengine.exceptions.TokenDoesNotExists:
-        await ctx.response.send_message('Error: the Hive-Engine token symbol does not exist.')
+        await ctx.response.send_message(
+            'Error: the Hive-Engine token symbol does not exist.')
         return
 
     # identify the top 10 token holders
@@ -385,7 +426,9 @@ async def top10(ctx: discord.Interaction, symbol: str = ''):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="history", description="Print Hive-Engine market trade history.")
+@bot.tree.command(
+    name="history",
+    description="Print Hive-Engine market trade history.")
 @app_commands.describe(
     symbol="Hive-Engine token symbol. i.e. PIZZA."
 )
@@ -399,9 +442,11 @@ async def history(ctx: discord.Interaction, symbol: str = ''):
     try:
         for tx in get_market_history(symbol)[::-1][0:10]:
             message += '%0.4f @ %0.4f HIVE: %s -> %s\n' % (
-                float(tx['quantity']), float(tx['price']), tx['seller'], tx['buyer'])
+                float(tx['quantity']), float(tx['price']),
+                tx['seller'], tx['buyer'])
     except hiveengine.exceptions.TokenDoesNotExists:
-        await ctx.response.send_message('Error: the Hive-Engine token symbol does not exist.')
+        await ctx.response.send_message(
+            'Error: the Hive-Engine token symbol does not exist.')
         return
 
     message += '```'
@@ -415,7 +460,9 @@ async def history(ctx: discord.Interaction, symbol: str = ''):
 @app_commands.describe(
     witnessname="Name of Hive witness."
 )
-async def witness(ctx: discord.Interaction, witnessname: str = 'pizza.witness'):
+async def witness(
+        ctx: discord.Interaction,
+        witnessname: str = 'pizza.witness'):
     """<witness name>: Print Hive Witness Info."""
     witnessname = witnessname.lower()
     message_body = '```\n'  # noqa: F841
@@ -434,7 +481,8 @@ async def witness(ctx: discord.Interaction, witnessname: str = 'pizza.witness'):
     rank = 0
     active_rank = 0
     found = False
-    witnesses = WitnessesRankedByVote(limit=101, blockchain_instance=get_hive_instance())
+    witnesses = WitnessesRankedByVote(
+        limit=101, blockchain_instance=get_hive_instance())
     vote_sum = witnesses.get_votes_sum()
     for w in witnesses:
         rank += 1
@@ -444,7 +492,8 @@ async def witness(ctx: discord.Interaction, witnessname: str = 'pizza.witness'):
             found = True
             break
     virtual_time_to_block_num = int(
-        witness_schedule["num_scheduled_witnesses"]) / (lap_length / (vote_sum + 1))
+        witness_schedule["num_scheduled_witnesses"]) / (
+            lap_length / (vote_sum + 1))
 
     virtual_diff = int(witness_json["virtual_scheduled_time"]) - \
         int(witness_schedule['current_virtual_time'])
@@ -485,11 +534,14 @@ async def witness(ctx: discord.Interaction, witnessname: str = 'pizza.witness'):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="hewitness", description="Print Hive-Engine Witness Info.")
+@bot.tree.command(
+    name="hewitness", description="Print Hive-Engine Witness Info.")
 @app_commands.describe(
     witnessname="Name of Hive-Engine witness"
 )
-async def hewitness(ctx: discord.Interaction, witnessname: str = 'pizza-engine'):
+async def hewitness(
+        ctx: discord.Interaction,
+        witnessname: str = 'pizza-engine'):
     """<witness name>: Print Hive-Engine Witness Info."""
     results = get_hiveengine_instance().find(
         'witnesses', 'witnesses', query={})
@@ -510,16 +562,20 @@ async def hewitness(ctx: discord.Interaction, witnessname: str = 'pizza-engine')
 
             embed.add_field(name='Rank', value=results.index(
                 result) + 1, inline=True)
-            result['approvalWeight'] = result['approvalWeight']['$numberDecimal']
+            result['approvalWeight'] = (
+                result['approvalWeight']['$numberDecimal'])
 
             for key in result.keys():
-                if key not in ['_id', 'signingKey', 'IP', 'RPCPort', 'P2PPort']:
+                if key not in [
+                        '_id', 'signingKey', 'IP', 'RPCPort', 'P2PPort']:
                     embed.add_field(name=key, value=result[key], inline=True)
 
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="pools", description="Check Hive-Engine DIESEL Pool Balances for Wallet.")
+@bot.tree.command(
+    name="pools",
+    description="Check Hive-Engine DIESEL Pool Balances for Wallet.")
 @app_commands.describe(
     wallet="Hive wallet name, i.e. hive.pizza."
 )
@@ -537,7 +593,9 @@ async def pools(ctx: discord.Interaction, wallet: str):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="pool", description="Check Hive-Engine DIESEL Pool Info.")
+@bot.tree.command(
+    name="pool",
+    description="Check Hive-Engine DIESEL Pool Info.")
 @app_commands.describe(
     pool="Pool symbol pair, i.e. SWAP.HIVE:PIZZA"
 )
@@ -565,18 +623,24 @@ async def pool(ctx: discord.Interaction, pool: str = DEFAULT_DIESEL_POOL):
         results = sorted(results, key=lambda a: float(
             a['shares']), reverse=True)[0:13]
         for result in results:
-            embed.add_field(name='LP: %s' % result['account'], value='%0.3f shares' % float(
-                result['shares']), inline=True)
+            embed.add_field(
+                name='LP: %s' % result['account'],
+                value='%0.3f shares' % float(result['shares']),
+                inline=True)
         embed.add_field(name='LP: ...', value='... shares', inline=True)
 
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="poolrewards", description="Check Hive-Engine DIESEL Pool Rewards Info.")
+@bot.tree.command(
+    name="poolrewards",
+    description="Check Hive-Engine DIESEL Pool Rewards Info.")
 @app_commands.describe(
     pool="Pool symbol pair, i.e. SWAP.HIVE:PIZZA"
 )
-async def poolrewards(ctx: discord.Interaction, pool: str = DEFAULT_DIESEL_POOL):
+async def poolrewards(
+        ctx: discord.Interaction,
+        pool: str = DEFAULT_DIESEL_POOL):
     """<pool>: Check Hive-Engine DIESEL Pool Rewards Info."""
     pool = pool.upper()
 
@@ -586,7 +650,8 @@ async def poolrewards(ctx: discord.Interaction, pool: str = DEFAULT_DIESEL_POOL)
         }
     }
 
-    results = get_hiveengine_instance().find('distribution', 'batches', query=query)
+    results = get_hiveengine_instance().find(
+        'distribution', 'batches', query=query)
 
     embed = make_embed(title='DIESEL Pool Rewards for %s' % pool)
 
@@ -610,7 +675,9 @@ async def poolrewards(ctx: discord.Interaction, pool: str = DEFAULT_DIESEL_POOL)
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="buybook", description="Check Hive-Engine buy book for token.")
+@bot.tree.command(
+    name="buybook",
+    description="Check Hive-Engine buy book for token.")
 @app_commands.describe(
     symbol="Hive-Engine token symbol. i.e. PIZZA."
 )
@@ -620,9 +687,11 @@ async def buybook(ctx: discord.Interaction, symbol: str = ''):
         symbol = determine_native_token(ctx, DEFAULT_TOKEN_NAME)
 
     try:
-        buy_book = get_hiveengine_market_instance().get_buy_book(symbol=symbol, limit=1000)
+        buy_book = get_hiveengine_market_instance().get_buy_book(
+            symbol=symbol, limit=1000)
     except hiveengine.exceptions.TokenDoesNotExists:
-        await ctx.response.send_message('Error: the Hive-Engine token symbol does not exist.')
+        await ctx.response.send_message(
+            'Error: the Hive-Engine token symbol does not exist.')
         return
 
     buy_book = sorted(buy_book, key=lambda a: float(a['price']), reverse=True)
@@ -632,13 +701,18 @@ async def buybook(ctx: discord.Interaction, symbol: str = ''):
                        symbol.upper())
 
     for row in buy_book:
-        embed.add_field(value=row['account'], name='%0.3f @ %0.3f HIVE' %
-                        (float(row['quantity']), float(row['price'])), inline=False)
+        embed.add_field(
+            value=row['account'],
+            name='%0.3f @ %0.3f HIVE' % (
+                float(row['quantity']), float(row['price'])),
+            inline=False)
 
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="sellbook", description="Check Hive-Engine sell book for token.")
+@bot.tree.command(
+    name="sellbook",
+    description="Check Hive-Engine sell book for token.")
 @app_commands.describe(
     symbol="Hive-Engine token symbol. i.e. PIZZA."
 )
@@ -648,9 +722,11 @@ async def sellbook(ctx: discord.Interaction, symbol: str = ''):
         symbol = determine_native_token(ctx, DEFAULT_TOKEN_NAME)
 
     try:
-        sell_book = get_hiveengine_market_instance().get_sell_book(symbol=symbol, limit=1000)
+        sell_book = get_hiveengine_market_instance().get_sell_book(
+            symbol=symbol, limit=1000)
     except hiveengine.exceptions.TokenDoesNotExists:
-        await ctx.response.send_message('Error: the Hive-Engine token symbol does not exist.')
+        await ctx.response.send_message(
+            'Error: the Hive-Engine token symbol does not exist.')
         return
 
     sell_book = sorted(sell_book, key=lambda a: float(
@@ -661,15 +737,20 @@ async def sellbook(ctx: discord.Interaction, symbol: str = ''):
                        symbol.upper())
 
     for row in sell_book:
-        embed.add_field(value=row['account'], name='%0.3f @ %0.3f HIVE' %
-                        (float(row['quantity']), float(row['price'])), inline=False)
+        embed.add_field(
+            value=row['account'],
+            name='%0.3f @ %0.3f HIVE' % (
+                float(row['quantity']), float(row['price'])),
+            inline=False)
 
     await ctx.response.send_message(embed=embed)
 
 # Splinterlands related helper functions and commands
 
 
-@bot.tree.command(name="slplayer", description="Fetch Splinterlands info for player.")
+@bot.tree.command(
+    name="slplayer",
+    description="Fetch Splinterlands info for player.")
 @app_commands.describe(
     player="Name of player, status, timer."
 )
@@ -687,7 +768,8 @@ async def sl(ctx: discord.Interaction, player: str):
         if len(embed.fields) >= 25:
             break
 
-        if k not in ['guild', 'display_name', 'season_details', 'adv_msg_sent']:
+        if k not in [
+                'guild', 'display_name', 'season_details', 'adv_msg_sent']:
             prettyname = k.replace('_', ' ').title()
             if len(prettyname) > 25:
                 prettyname = prettyname[:22] + '..'
@@ -702,7 +784,9 @@ async def sl(ctx: discord.Interaction, player: str):
 # Exode related commands
 
 
-@bot.tree.command(name="exodecards", description="Get a player's Exode card collection info.")
+@bot.tree.command(
+    name="exodecards",
+    description="Get a player's Exode card collection info.")
 @app_commands.describe(
     player="Name of player, i.e. thebeardflex."
 )
@@ -710,7 +794,9 @@ async def exodecards(ctx: discord.Interaction, player: str):
     """<player>: Get a player's Exode card collection info."""
     base_url = 'https://digitalself.io/api_feed/exode/my_delivery_api.php'
     cards = requests.get(
-        base_url, params={'account': player, 'filter': 'singleCards'}, timeout=10,
+        base_url,
+        params={'account': player, 'filter': 'singleCards'},
+        timeout=10,
     ).json()['elements']
     market_prices = [card['market_price'] for card in cards]
 
@@ -726,14 +812,17 @@ async def exodecards(ctx: discord.Interaction, player: str):
     embed.add_field(name='Elite card count',
                     value=len(elite_cards), inline=True)
     embed.add_field(name='Packs count', value=len(packs), inline=True)
-    embed.add_field(name='Total market value', value='$%0.3f' %
-                    (sum(market_prices) + sum(pack_market_prices)), inline=True)
+    embed.add_field(
+        name='Total market value',
+        value='$%0.3f' % (sum(market_prices) + sum(pack_market_prices)),
+        inline=True)
 
     await ctx.response.send_message(embed=embed)
 
 
 # Rising Star related commands
-@bot.tree.command(name="rsplayer", description="Check Rising Star Player Stats.")
+@bot.tree.command(
+    name="rsplayer", description="Check Rising Star Player Stats.")
 @app_commands.describe(
     player="Name of player, i.e. thebeardflex."
 )
@@ -746,7 +835,8 @@ async def rsplayer(ctx: discord.Interaction, player: str):
             timeout=10,
         ).json()[0]
     except json_lib.decoder.JSONDecodeError:
-        await ctx.response.send_message('Error: unable to fetch risingstar data.')
+        await ctx.response.send_message(
+            'Error: unable to fetch risingstar data.')
         return
 
     embed = make_embed(title='Rising Star Profile for @%s' %
@@ -775,7 +865,9 @@ async def rsplayer(ctx: discord.Interaction, player: str):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="links", description="Use these links to support Hive.Pizza.")
+@bot.tree.command(
+    name="links",
+    description="Use these links to support Hive.Pizza.")
 async def links(ctx: discord.Interaction):
     """Use these links to support Hive.Pizza."""
     embed = make_embed(
@@ -802,7 +894,9 @@ async def links(ctx: discord.Interaction):
     await ctx.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="rc", description="Show Hive resource credits status for wallet.")
+@bot.tree.command(
+    name="rc",
+    description="Show Hive resource credits status for wallet.")
 @app_commands.describe(
     wallet="name of wallet"
 )
@@ -853,7 +947,8 @@ async def status(ctx: discord.Interaction):
         len(bot.guilds)), inline=False)
 
     for account in accounts:
-        acc = beem.account.Account(account, blockchain_instance=get_hive_instance())
+        acc = beem.account.Account(
+            account, blockchain_instance=get_hive_instance())
         current_pct = float(acc.get_rc_manabar()['current_pct'])
 
         extra_info = ''
@@ -872,7 +967,8 @@ async def status(ctx: discord.Interaction):
 
         if account == 'pizza-engine':
             # get HE witness rank
-            results = get_hiveengine_instance().find('witnesses', 'witnesses', query={})
+            results = get_hiveengine_instance().find(
+                'witnesses', 'witnesses', query={})
             results = sorted(results, key=lambda a: float(
                 a['approvalWeight']['$numberDecimal']), reverse=True)
             for result in results:  # = results[0]
@@ -914,7 +1010,10 @@ async def blog(ctx: discord.Interaction, name: str):
     query="Search query",
     sort="How to filter search results."
 )
-async def search(ctx: discord.Interaction, query: str, sort: str = 'relevance'):
+async def search(
+        ctx: discord.Interaction,
+        query: str,
+        sort: str = 'relevance'):
     """Search for Hive content."""
     HIVESEARCHER_URL = 'https://api.hivesearcher.com/search'
     cfg = load_config()
@@ -950,7 +1049,10 @@ async def search(ctx: discord.Interaction, query: str, sort: str = 'relevance'):
 
 @bot.command()
 @commands.is_owner()
-async def sync(ctx: commands.Context, guilds: commands.Greedy[discord.Object], spec: Optional[Literal["~", "*", "^"]] = None) -> None:
+async def sync(
+        ctx: commands.Context,
+        guilds: commands.Greedy[discord.Object],
+        spec: Optional[Literal["~", "*", "^"]] = None) -> None:
     if not guilds:
         if spec == "~":
             synced = await ctx.bot.tree.sync(guild=ctx.guild)
@@ -963,7 +1065,9 @@ async def sync(ctx: commands.Context, guilds: commands.Greedy[discord.Object], s
             synced = []
         else:
             synced = await ctx.bot.tree.sync()
-        await ctx.send(f"Synced {len(synced)} commands {'globally' if spec is None else 'to the current guild.'}")
+        where = (
+            'globally' if spec is None else 'to the current guild.')
+        await ctx.send(f"Synced {len(synced)} commands {where}")
         return
 
     ret = 0
@@ -978,16 +1082,23 @@ async def sync(ctx: commands.Context, guilds: commands.Greedy[discord.Object], s
 
 
 @bot.tree.error
-async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+async def on_app_command_error(
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError):
     """Handle unhandled slash command errors."""
     try:
         if interaction.response.is_done():
-            await interaction.followup.send("An error occurred. Please try again later.", ephemeral=True)
+            await interaction.followup.send(
+                "An error occurred. Please try again later.",
+                ephemeral=True)
         else:
-            await interaction.response.send_message("An error occurred. Please try again later.", ephemeral=True)
+            await interaction.response.send_message(
+                "An error occurred. Please try again later.",
+                ephemeral=True)
     except discord.HTTPException:
         pass
-    traceback.print_exception(type(error), error, error.__traceback__, file=sys.stderr)
+    traceback.print_exception(
+        type(error), error, error.__traceback__, file=sys.stderr)
 
 
 @bot.event
@@ -1015,6 +1126,8 @@ async def on_ready():
 
 
 if __name__ == '__main__':
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(name)s %(levelname)s %(message)s')
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s %(name)s %(levelname)s %(message)s')
     cfg = load_config()
     bot.run(cfg.discord_token)
