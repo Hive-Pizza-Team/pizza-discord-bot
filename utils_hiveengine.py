@@ -1,5 +1,4 @@
 """Utility helpers related to hive-engine."""
-from datetime import datetime
 from typing import Dict, List, Optional
 
 import beem
@@ -143,8 +142,6 @@ def _holding(wallet: Dict) -> float:
 
 def build_bals_embed(wallet: str):
     """Build first-10 HE balances embed. Raises if account does not exist."""
-    from utils import make_embed
-
     beem.account.Account(wallet, blockchain_instance=get_hive_instance())
 
     wallet_token_info = get_wallet_balances(wallet)
@@ -179,15 +176,13 @@ def build_bals_embed(wallet: str):
         message_body += row
 
     message_body += '```'
-    return make_embed(
-        title='First 10 balances for @%s' % wallet,
-        description=message_body)
+    from utils import make_embed, peakd_account, set_source
+    embed = make_embed(title=wallet, description=message_body)
+    return set_source(embed, 'Hive-Engine balances', peakd_account(wallet))
 
 
 def build_tokenomics_embed(symbol: str):
     """Build token distribution embed. Raises TokenDoesNotExists."""
-    from utils import make_embed
-
     symbol = symbol.upper()
     wallets = get_token_holders(symbol)
 
@@ -222,38 +217,51 @@ def build_tokenomics_embed(symbol: str):
         counts[8], symbol,
         counts[9], symbol)
 
-    return make_embed(
-        title='$%s Token Distribution' % symbol,
-        description=message)
+    from utils import make_embed, set_source
+    embed = make_embed(
+        title='$%s' % symbol,
+        description='**%s** wallets\n%s' % (
+            '{:,}'.format(total_wallets), message))
+    return set_source(
+        embed,
+        'Hive-Engine',
+        'https://tribaldex.com/trade/%s' % symbol)
 
 
 def _top10_lines(accounts: List[Dict], key_fn) -> str:
+    from utils import fmt_amount, md_link, peakd_account
+
     ranked = sorted(accounts, key=key_fn, reverse=True)[0:10]
     lines = ''
     for index, item in enumerate(ranked, start=1):
-        lines += '%d. %s - %0.3f\n' % (
-            index, item['account'], key_fn(item))
+        account = item['account']
+        lines += '%d. %s · %s\n' % (
+            index,
+            md_link(account, peakd_account(account)),
+            fmt_amount(key_fn(item)))
     return lines
 
 
 def build_top10_embed(symbol: str):
     """Build top-10 holders embed. Raises TokenDoesNotExists."""
-    from utils import make_embed
+    from utils import make_embed, set_source
 
     accounts = get_token_holders(symbol)
     symbol = symbol.upper()
-    embed = make_embed(title='Top 10 $%s Holders' % symbol)
+    embed = make_embed(title='$%s' % symbol)
+    set_source(
+        embed, 'Top holders', 'https://tribaldex.com/trade/%s' % symbol)
 
     embed.add_field(
-        name='Top 10 $%s Staked' % symbol,
+        name='Staked',
         value=_top10_lines(accounts, lambda a: float(a['stake'])),
         inline=True)
     embed.add_field(
-        name='Top 10 $%s Liquid' % symbol,
+        name='Liquid',
         value=_top10_lines(accounts, lambda a: float(a['balance'])),
         inline=True)
     embed.add_field(
-        name='Top 10 $%s Total' % symbol,
+        name='Total',
         value=_top10_lines(
             accounts, lambda a: float(a['stake']) + float(a['balance'])),
         inline=True)
@@ -262,136 +270,160 @@ def build_top10_embed(symbol: str):
 
 def build_history_embed(symbol: str):
     """Build recent trades embed. Raises TokenDoesNotExists."""
-    from utils import make_embed
+    from utils import (
+        fmt_amount, make_embed, mark_quoted, md_link, peakd_account,
+        set_source,
+    )
 
-    message = '```fix\n'
+    lines = []
     for tx in get_market_history(symbol)[::-1][0:10]:
-        message += '%0.4f @ %0.4f HIVE: %s -> %s\n' % (
-            float(tx['quantity']), float(tx['price']),
-            tx['seller'], tx['buyer'])
-    message += '```'
+        seller = md_link(tx['seller'], peakd_account(tx['seller']))
+        buyer = md_link(tx['buyer'], peakd_account(tx['buyer']))
+        lines.append('%s @ %s HIVE · %s -> %s' % (
+            fmt_amount(tx['quantity'], 4),
+            fmt_amount(tx['price'], 4),
+            seller,
+            buyer,
+        ))
 
-    return make_embed(
-        title='Latest 10 $%s Hive-Engine Transactions' % symbol,
-        description=message)
+    symbol = symbol.upper()
+    embed = make_embed(
+        title='$%s' % symbol,
+        description='\n'.join(lines) or 'No recent trades.')
+    set_source(
+        embed, 'Recent trades', 'https://tribaldex.com/trade/%s' % symbol)
+    return mark_quoted(embed)
 
 
 def build_hewitness_embed(witnessname: str):
     """Build Hive-Engine witness info embed."""
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, peakd_account, set_source
 
     results = get_hiveengine_instance().find(
         'witnesses', 'witnesses', query={})
     results = sorted(results, key=lambda a: float(
         a['approvalWeight']['$numberDecimal']), reverse=True)
 
-    embed = make_embed(
-        title='Hive-Engine Witness info for @%s' % witnessname)
+    embed = make_embed(title=witnessname)
+    set_source(embed, 'Hive-Engine witness', peakd_account(witnessname))
 
-    if len(results) == 0:
-        embed.add_field(
-            name='Hive-Engine Witness %s' % witnessname,
-            value='Not Found')
+    match = next(
+        (row for row in results if row['account'] == witnessname), None)
+    if match is None:
+        embed.description = 'Witness not found.'
         return embed
 
-    for result in results:
-        if result['account'] != witnessname:
-            continue
-
+    rank = results.index(match) + 1
+    weight = match['approvalWeight']['$numberDecimal']
+    embed.add_field(name='Rank', value='%d' % rank, inline=True)
+    embed.add_field(
+        name='Approval', value=fmt_amount(weight, 0), inline=True)
+    if 'enabled' in match:
         embed.add_field(
-            name='Rank', value=results.index(result) + 1, inline=True)
-        result['approvalWeight'] = (
-            result['approvalWeight']['$numberDecimal'])
-
-        for key in result.keys():
-            if key not in [
-                    '_id', 'signingKey', 'IP', 'RPCPort', 'P2PPort']:
-                embed.add_field(name=key, value=result[key], inline=True)
-
+            name='Enabled',
+            value='Yes' if match['enabled'] else 'No',
+            inline=True)
     return embed
 
 
 def build_pools_embed(wallet: str):
     """Build DIESEL pool positions embed for a wallet."""
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, peakd_account, set_source
 
     results = get_hiveengine_instance().find(
         'marketpools', 'liquidityPositions',
         query={"account": "%s" % wallet})
-    embed = make_embed(title='DIESEL Pool info for @%s' % wallet)
+    embed = make_embed(title=wallet)
+    set_source(embed, 'DIESEL pools', peakd_account(wallet))
+    if not results:
+        embed.description = 'No pool positions.'
+        return embed
 
     for result in results:
         embed.add_field(
             name=result['tokenPair'],
-            value='%0.3f shares' % float(result['shares']),
+            value='%s shares' % fmt_amount(result['shares']),
             inline=True)
     return embed
 
 
+_POOL_STATS = (
+    ('baseQuantity', 'Base'),
+    ('quoteQuantity', 'Quote'),
+    ('basePrice', 'Base price'),
+    ('quotePrice', 'Quote price'),
+    ('totalShares', 'Shares'),
+)
+
+
 def build_pool_embed(pool: str):
     """Build DIESEL pool details embed."""
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, md_link, peakd_account
 
     pool = pool.upper()
     results = get_hiveengine_instance().find(
         'marketpools', 'pools',
         query={"tokenPair": {"$in": ["%s" % pool]}})
 
-    embed = make_embed(title='DIESEL Pool info for %s' % pool)
+    embed = make_embed(title=pool, description='DIESEL pool')
 
     if len(results) == 0:
-        embed.add_field(name='DIESEL Pool %s' % pool, value='Not Found')
+        embed.description = 'Pool not found.'
         return embed
 
     result = results[0]
-    for key in result.keys():
-        if key not in ['_id', 'precision', 'creator']:
-            embed.add_field(name=key, value=result[key], inline=True)
+    for key, label in _POOL_STATS:
+        if key in result:
+            embed.add_field(
+                name=label, value=fmt_amount(result[key]), inline=True)
 
-    results = get_hiveengine_instance().find(
+    positions = get_hiveengine_instance().find(
         'marketpools', 'liquidityPositions',
         query={"tokenPair": {"$in": ["%s" % pool]}})
-    results = sorted(results, key=lambda a: float(
-        a['shares']), reverse=True)[0:13]
-    for result in results:
+    positions = sorted(positions, key=lambda a: float(
+        a['shares']), reverse=True)[0:12]
+    for position in positions:
+        account = position['account']
         embed.add_field(
-            name='LP: %s' % result['account'],
-            value='%0.3f shares' % float(result['shares']),
+            name=account,
+            value='%s · %s shares' % (
+                md_link('Profile', peakd_account(account)),
+                fmt_amount(position['shares'])),
             inline=True)
-    embed.add_field(name='LP: ...', value='... shares', inline=True)
     return embed
 
 
 def build_poolrewards_embed(pool: str):
     """Build DIESEL pool rewards embed."""
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, mark_quoted
 
     pool = pool.upper()
     query = {"tokenPair": {"$in": ["%s" % pool]}}
     results = get_hiveengine_instance().find(
         'distribution', 'batches', query=query)
 
-    embed = make_embed(title='DIESEL Pool Rewards for %s' % pool)
+    embed = make_embed(title=pool, description='DIESEL rewards')
 
     if len(results) == 0:
-        embed.add_field(name='DIESEL Pool %s' % pool, value='Not Found')
+        embed.description = 'Pool not found.'
         return embed
 
     result = results[0]
-    embed.add_field(name='Payouts', value=result['numTicks'], inline=True)
     embed.add_field(
-        name='Payouts Remaining',
-        value=result['numTicksLeft'], inline=True)
+        name='Payouts', value=fmt_amount(result['numTicks'], 0), inline=True)
     embed.add_field(
-        name='Last Payout Time',
-        value='%s' % datetime.fromtimestamp(result['lastTickTime'] / 1000))
+        name='Remaining',
+        value=fmt_amount(result['numTicksLeft'], 0), inline=True)
+    payout_at = int(result['lastTickTime'] / 1000)
+    embed.add_field(
+        name='Last payout', value='<t:%d:R>' % payout_at, inline=True)
 
     for token in result['tokenBalances']:
         embed.add_field(
             name=token['symbol'],
-            value='%0.3f' % float(token['quantity']),
+            value=fmt_amount(token['quantity']),
             inline=True)
-    return embed
+    return mark_quoted(embed)
 
 
 def build_orderbook_embed(symbol: str, side: str):
@@ -399,24 +431,30 @@ def build_orderbook_embed(symbol: str, side: str):
 
     side must be 'buy' or 'sell'.
     """
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, mark_quoted, set_source
 
+    symbol = symbol.upper()
     market = get_hiveengine_market_instance()
     if side == 'buy':
         book = market.get_buy_book(symbol=symbol, limit=1000)
         book = sorted(book, key=lambda a: float(a['price']), reverse=True)
-        title = 'Buy Book for $%s (first 10 orders)' % symbol.upper()
+        side_label = 'Buy book'
     else:
         book = market.get_sell_book(symbol=symbol, limit=1000)
         book = sorted(book, key=lambda a: float(a['price']), reverse=False)
-        title = 'Sell Book for $%s (first 10 orders)' % symbol.upper()
+        side_label = 'Sell book'
 
-    book = book[0:10]
-    embed = make_embed(title=title)
-    for row in book:
+    embed = make_embed(title='$%s' % symbol, description=side_label)
+    set_source(
+        embed, side_label, 'https://tribaldex.com/trade/%s' % symbol)
+    if not book:
+        embed.description = '%s\nNo open orders.' % side_label
+        return mark_quoted(embed)
+
+    for row in book[0:10]:
         embed.add_field(
-            value=row['account'],
-            name='%0.3f @ %0.3f HIVE' % (
-                float(row['quantity']), float(row['price'])),
+            name=row['account'],
+            value='%s @ %s HIVE' % (
+                fmt_amount(row['quantity']), fmt_amount(row['price'])),
             inline=False)
-    return embed
+    return mark_quoted(embed)

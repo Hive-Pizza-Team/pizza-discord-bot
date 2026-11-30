@@ -84,5 +84,6 @@ class TestBuildBalanceEmbed:
         by_name = {f.name: f.value for f in embed.fields}
         assert by_name['Liquid'] == '10.000'
         assert by_name['Total'] == '33.000'
-        assert 'Incoming Delegation' in by_name
-        assert 'Outgoing Delegation' in by_name
+        assert '33.000' in embed.description
+        assert 'Incoming' in by_name
+        assert 'Outgoing' in by_name

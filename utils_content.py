@@ -2,7 +2,7 @@
 import requests
 
 from config import load_config
-from utils import make_embed
+from utils import make_embed, md_link
 
 HIVESEARCHER_URL = 'https://api.hivesearcher.com/search'
 
@@ -19,15 +19,15 @@ def build_search_embed(query: str, sort: str = 'relevance'):
     results = response['results']
 
     embed = make_embed(
-        title='Hive Content Search Results from HiveSearcher',
-        description='Showing 10 results for %s, sorted by %s\n'
-                    % (query, sort))
-    for index, result in enumerate(results[0:10]):
-        message = 'by %s. <https://peakd.com/@%s/%s>\n' % (
-            result['author'], result['author'], result['permlink'])
+        title=query,
+        description='Sorted by **%s**' % sort)
+    embed.set_author(name='HiveSearcher')
+    for index, result in enumerate(results[0:10], start=1):
         title = result['title'] if result['title'] else 'Comment'
+        url = 'https://peakd.com/@%s/%s' % (
+            result['author'], result['permlink'])
         embed.add_field(
             name='%d. %s' % (index, title),
-            value=message,
+            value=md_link(result['author'], url),
             inline=False)
     return embed

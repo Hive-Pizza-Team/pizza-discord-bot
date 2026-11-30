@@ -297,7 +297,7 @@ class TestGetTokenPriceCoinGecko:
     def test_coingecko_embed_fields(self, mock_price):
         mock_price.return_value = (0.35, 2.5, 1000000)
         embed = get_token_price_he_cg('hive')
-        assert 'CoinGecko' in embed.title
+        assert embed.author.name == 'CoinGecko'
         assert '$0.35000' in embed.description
 
     @patch('utils.get_coin_price')
@@ -307,7 +307,7 @@ class TestGetTokenPriceCoinGecko:
             mock_price.reset_mock()
             embed = get_token_price_he_cg(raw)
             mock_price.assert_called_with('hive')
-            assert embed.title == 'CoinGecko market info for $HIVE'
+            assert embed.title == '$HIVE'
 
     @patch('utils.get_coin_price')
     def test_coin_not_found(self, mock_price):
@@ -327,11 +327,11 @@ class TestGetTokenPriceCoinGecko:
         with self._patch_token_not_found():
             embed = get_token_price_he_cg('HBD')
         field_names = [f.name for f in embed.fields]
-        assert 'Hive Internal Market' in field_names
+        assert 'Hive internal' in field_names
         internal_field = next(
             f for f in embed.fields
-            if f.name == 'Hive Internal Market')
-        assert 'HBD price' in internal_field.value
+            if f.name == 'Hive internal')
+        assert internal_field.value.startswith('$')
 
     @patch('utils.get_hive_internal_hbd_price')
     @patch('utils.get_coin_price')
@@ -341,7 +341,7 @@ class TestGetTokenPriceCoinGecko:
         with self._patch_token_not_found():
             embed = get_token_price_he_cg('HBD')
         field_names = [f.name for f in embed.fields]
-        assert 'Hive Internal Market' not in field_names
+        assert 'Hive internal' not in field_names
 
 
 # ---------------------------------------------------------------------------
@@ -367,9 +367,9 @@ class TestGetTokenPriceHiveEngine:
         ]
 
         embed = get_token_price_he_cg('PIZZA')
-        assert 'Hive-Engine' in embed.title
+        assert embed.author.name == 'Hive-Engine'
         field_names = [f.name for f in embed.fields]
         assert 'Last' in field_names
         assert 'Ask' in field_names
         assert 'Bid' in field_names
-        assert 'Today Volume' in field_names
+        assert 'Volume' in field_names

@@ -1,7 +1,18 @@
 """Helpers for game Discord commands (Splinterlands, Exode, Rising Star)."""
 import requests
 
-from utils import make_embed
+from utils import fmt_amount, fmt_usd, make_embed, md_link, set_source
+
+_SPLINTERLANDS_STATS = (
+    ('modern_rating', 'Modern'),
+    ('wild_rating', 'Wild'),
+    ('survival_rating', 'Survival'),
+    ('foundation_rating', 'Foundation'),
+    ('collection_power', 'Collection power'),
+    ('rating', 'Rating'),
+    ('battles', 'Battles'),
+    ('wins', 'Wins'),
+)
 
 
 def build_splinterlands_embed(player: str):
@@ -12,25 +23,31 @@ def build_splinterlands_embed(player: str):
         timeout=10,
     ).json()
 
-    embed = make_embed(title='Splinterlands profile for %s:' % player)
-    skip = {'guild', 'display_name', 'season_details', 'adv_msg_sent'}
-
-    for key in profile.keys():
-        if len(embed.fields) >= 25:
+    headline = ''
+    for key in ('modern_rating', 'rating'):
+        if key in profile and _is_stat(profile[key]):
+            headline = '**%s**' % fmt_amount(profile[key], 0)
             break
-        if key in skip:
+
+    profile_url = 'https://splinterlands.com/@%s' % player
+    embed = make_embed(title=player, description=headline)
+    set_source(embed, 'Splinterlands', profile_url)
+
+    for key, label in _SPLINTERLANDS_STATS:
+        if key not in profile or not _is_stat(profile[key]):
             continue
+        embed.add_field(
+            name=label, value=fmt_amount(profile[key], 0), inline=True)
 
-        prettyname = key.replace('_', ' ').title()
-        if len(prettyname) > 25:
-            prettyname = prettyname[:22] + '..'
-        prettyvalue = str(profile[key])
-        if len(prettyvalue) > 25:
-            prettyvalue = prettyvalue[:22] + '..'
-
-        embed.add_field(name=prettyname, value=prettyvalue, inline=True)
+    guild = profile.get('guild')
+    if isinstance(guild, dict) and guild.get('name'):
+        embed.add_field(name='Guild', value=str(guild['name']), inline=True)
 
     return embed
+
+
+def _is_stat(value) -> bool:
+    return not isinstance(value, (dict, list))
 
 
 def build_exode_cards_embed(player: str):
@@ -51,15 +68,26 @@ def build_exode_cards_embed(player: str):
     ).json()['elements']
     pack_market_prices = [pack['market_price'] for pack in packs]
 
-    embed = make_embed(title='Exode cards for %s:' % player)
-    embed.add_field(name='Card count', value=len(cards), inline=True)
+    total_value = sum(market_prices) + sum(pack_market_prices)
+    embed = make_embed(
+        title=player,
+        description='**%s**' % fmt_usd(total_value))
+    set_source(embed, 'Exode', 'https://exode.io')
     embed.add_field(
-        name='Elite card count', value=len(elite_cards), inline=True)
-    embed.add_field(name='Packs count', value=len(packs), inline=True)
+        name='Cards', value=fmt_amount(len(cards), 0), inline=True)
     embed.add_field(
-        name='Total market value',
-        value='$%0.3f' % (sum(market_prices) + sum(pack_market_prices)),
-        inline=True)
+        name='Elite', value=fmt_amount(len(elite_cards), 0), inline=True)
+    embed.add_field(
+        name='Packs', value=fmt_amount(len(packs), 0), inline=True)
+
+    locked = len([card for card in cards if card.get('is_locked')])
+    listed = len([card for card in cards if card.get('is_on_market')])
+    if locked:
+        embed.add_field(
+            name='Locked', value=fmt_amount(locked, 0), inline=True)
+    if listed:
+        embed.add_field(
+            name='Listed', value=fmt_amount(listed, 0), inline=True)
     return embed
 
 
@@ -68,23 +96,19 @@ RISING_STAR_URL = 'https://www.risingstargame.com/'
 
 def build_rising_star_embed(player: str = ''):
     """Return a deprecation notice for the removed Rising Star stats API."""
-    embed = make_embed(
-        title='Rising Star stats unavailable',
-        description=(
-            'The public Rising Star stats API (`playerstats.asp`) was '
-            'removed in the 2026 site rebuild and has no public '
-            'replacement. `/rsplayer` is deprecated.'
-        ),
-    )
-    embed.add_field(
-        name='Play Rising Star',
-        value=RISING_STAR_URL,
-        inline=False,
+    description = (
+        'The public Rising Star stats API (`playerstats.asp`) was '
+        'removed in the 2026 site rebuild and has no public '
+        'replacement. `/rsplayer` is deprecated.\n\n'
+        '%s' % md_link('Play Rising Star', RISING_STAR_URL)
     )
     if player:
-        embed.add_field(
-            name='Requested player',
-            value=player,
-            inline=False,
-        )
-    return embed
+        description += '\n\nRequested player: **%s**' % player
+    return set_source(
+        make_embed(
+            title='Rising Star stats unavailable',
+            description=description,
+        ),
+        'Rising Star',
+        RISING_STAR_URL,
+    )

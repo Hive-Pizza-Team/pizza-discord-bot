@@ -47,8 +47,8 @@ class TestBuildWitnessEmbed:
 
         embed = build_witness_embed('Pizza.Witness')
         names = [f.name for f in embed.fields]
-        assert 'Running Version' in names
-        assert 'Missed Blocks' in names
+        assert 'Version' in names
+        assert 'Missed' in names
         assert 'Rank' in names
 
     def _embed_with_eta(self, config, virtual_time, active_before=21):
@@ -89,7 +89,7 @@ class TestBuildWitnessEmbed:
         embed = build_witness_embed('slow.witness')
         eta = next(
             f for f in embed.fields
-            if f.name == 'Estimate time to next block')
+            if f.name == 'Next block')
         assert 'days' in eta.value
 
     @patch('utils_hive.WitnessesRankedByVote')
@@ -104,7 +104,7 @@ class TestBuildWitnessEmbed:
         embed = build_witness_embed('slow.witness')
         eta = next(
             f for f in embed.fields
-            if f.name == 'Estimate time to next block')
+            if f.name == 'Next block')
         assert 'hours' in eta.value
 
     @patch('utils_hive.WitnessesRankedByVote')
@@ -120,7 +120,7 @@ class TestBuildWitnessEmbed:
         embed = build_witness_embed('slow.witness')
         eta = next(
             f for f in embed.fields
-            if f.name == 'Estimate time to next block')
+            if f.name == 'Next block')
         assert 'minutes' in eta.value
 
         hive, witness, ranked = self._embed_with_eta(
@@ -131,7 +131,7 @@ class TestBuildWitnessEmbed:
         embed = build_witness_embed('slow.witness')
         eta = next(
             f for f in embed.fields
-            if f.name == 'Estimate time to next block')
+            if f.name == 'Next block')
         assert 'seconds' in eta.value
 
 
@@ -157,7 +157,7 @@ class TestBuildRcEmbed:
         embed = build_rc_embed('alice')
         names = [f.name for f in embed.fields]
         assert 'Votes' in names
-        assert 'CustomJSONs' in names
+        assert 'Custom JSON' in names
 
 
 class TestBuildBalsEmbed:
@@ -211,7 +211,8 @@ class TestBuildHistoryEmbed:
             'buyer': 'b',
         }]
         embed = build_history_embed('PIZZA')
-        assert 's -> b' in embed.description
+        assert 'peakd.com/@s' in embed.description
+        assert '->' in embed.description
 
 
 class TestBuildHewitnessEmbed:
@@ -228,7 +229,7 @@ class TestBuildHewitnessEmbed:
         embed = build_hewitness_embed('pizza-engine')
         names = [f.name for f in embed.fields]
         assert 'Rank' in names
-        assert 'enabled' in names
+        assert 'Enabled' in names
 
     @patch('utils_hiveengine.get_hiveengine_instance')
     def test_skips_other_accounts(self, mock_get_api):
@@ -251,7 +252,7 @@ class TestBuildHewitnessEmbed:
         mock_get_api.return_value = mock_api
         mock_api.find.return_value = []
         embed = build_hewitness_embed('missing')
-        assert embed.fields[0].value == 'Not Found'
+        assert embed.description == 'Witness not found.'
 
 
 class TestBuildPoolsEmbed:
@@ -266,6 +267,14 @@ class TestBuildPoolsEmbed:
         embed = build_pools_embed('alice')
         assert embed.fields[0].name == 'PIZZA:ONEUP'
 
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_no_positions(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find.return_value = []
+        embed = build_pools_embed('alice')
+        assert embed.description == 'No pool positions.'
+
 
 class TestBuildPoolEmbed:
     @patch('utils_hiveengine.get_hiveengine_instance')
@@ -274,7 +283,7 @@ class TestBuildPoolEmbed:
         mock_get_api.return_value = mock_api
         mock_api.find.return_value = []
         embed = build_pool_embed('NOPE:PAIR')
-        assert embed.fields[0].value == 'Not Found'
+        assert embed.description == 'Pool not found.'
 
     @patch('utils_hiveengine.get_hiveengine_instance')
     def test_with_lps(self, mock_get_api):
@@ -287,8 +296,8 @@ class TestBuildPoolEmbed:
         ]
         embed = build_pool_embed('pizza:oneup')
         names = [f.name for f in embed.fields]
-        assert 'baseQuantity' in names
-        assert 'LP: lp1' in names
+        assert 'Base' in names
+        assert 'lp1' in names
 
 
 class TestBuildPoolrewardsEmbed:
@@ -298,7 +307,7 @@ class TestBuildPoolrewardsEmbed:
         mock_get_api.return_value = mock_api
         mock_api.find.return_value = []
         embed = build_poolrewards_embed('NOPE:PAIR')
-        assert embed.fields[0].value == 'Not Found'
+        assert embed.description == 'Pool not found.'
 
     @patch('utils_hiveengine.get_hiveengine_instance')
     def test_rewards(self, mock_get_api):
@@ -325,8 +334,8 @@ class TestBuildOrderbookEmbed:
             {'account': 'buyer', 'quantity': '1', 'price': '0.2'},
         ]
         embed = build_orderbook_embed('PIZZA', 'buy')
-        assert 'Buy Book' in embed.title
-        assert embed.fields[0].value == 'buyer'
+        assert embed.description == 'Buy book'
+        assert embed.fields[0].name == 'buyer'
 
     @patch('utils_hiveengine.get_hiveengine_market_instance')
     def test_sell(self, mock_market_fn):
@@ -336,4 +345,12 @@ class TestBuildOrderbookEmbed:
             {'account': 'seller', 'quantity': '2', 'price': '0.3'},
         ]
         embed = build_orderbook_embed('PIZZA', 'sell')
-        assert 'Sell Book' in embed.title
+        assert embed.description == 'Sell book'
+
+    @patch('utils_hiveengine.get_hiveengine_market_instance')
+    def test_empty_book(self, mock_market_fn):
+        market = MagicMock()
+        mock_market_fn.return_value = market
+        market.get_buy_book.return_value = []
+        embed = build_orderbook_embed('PIZZA', 'buy')
+        assert 'No open orders.' in embed.description

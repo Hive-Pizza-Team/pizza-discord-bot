@@ -86,31 +86,29 @@ _STATUS_ACCOUNTS = (
 
 def build_status_embed(bot_user: str, guild_count: int):
     """Build the PizzaNet systems status embed."""
-    from utils import make_embed
+    from utils import fmt_amount, make_embed, md_link, peakd_account
     from utils_hiveengine import get_he_witness_rank
 
     embed = make_embed(
-        title='Hive Pizza Systems Status',
-        description='PizzaNet Systems are Operational. '
-                    ':green_circle:')
-    embed.add_field(
-        name=bot_user,
-        value='Serving %d Discord guilds.\n' % guild_count,
-        inline=False)
+        title='Hive Pizza',
+        description='Systems are operational.\nServing **%s** Discord guilds.'
+                    % fmt_amount(guild_count, 0))
+    embed.set_author(name=bot_user)
 
     for account in _STATUS_ACCOUNTS:
         current_pct = get_account_rc_pct(account)
-        extra_info = ''
+        detail = '%.0f%%' % current_pct
         if account == 'pizza.witness':
-            extra_info = ' | Active Rank %d' % (
+            detail += ' · active rank %d' % (
                 get_hive_witness_active_rank(account))
         if account == 'pizza-engine':
             he_witness_rank = get_he_witness_rank('pizza-engine')
             if he_witness_rank is not None:
-                extra_info = ' | Rank %d' % he_witness_rank
+                detail += ' · rank %d' % he_witness_rank
         embed.add_field(
             name=account,
-            value=':battery: %d%%%s' % (current_pct, extra_info),
+            value='%s\n%s' % (
+                detail, md_link('Profile', peakd_account(account))),
             inline=True)
     return embed
 
@@ -131,8 +129,6 @@ def get_latest_blog_link(name: str) -> str:
 
 def build_witness_embed(witnessname: str):
     """Build a Hive witness info embed."""
-    from utils import make_embed
-
     witnessname = witnessname.lower()
     witness = Witness(witnessname, blockchain_instance=get_hive_instance())
 
@@ -183,27 +179,37 @@ def build_witness_embed(witnessname: str):
             time_diff_est = "%.2f seconds" % next_block_s
         est_time_to_next_block = time_diff_est
 
-    embed = make_embed(title='Hive Witness info for @%s' % witnessname)
-    embed.add_field(name='Running Version',
-                    value=witness_json['running_version'], inline=False)
-    embed.add_field(name='Missed Blocks',
-                    value=witness_json['total_missed'], inline=False)
+    from utils import make_embed, peakd_account, set_source
+
+    headline = '**#%d** active' % active_rank if found else ''
+    embed = make_embed(
+        title=witnessname,
+        description=headline)
+    set_source(embed, 'Hive witness', peakd_account(witnessname))
+    embed.add_field(
+        name='Version', value=witness_json['running_version'], inline=True)
+    embed.add_field(
+        name='Missed', value='%s' % witness_json['total_missed'],
+        inline=True)
 
     if est_time_to_next_block:
-        embed.add_field(name='Estimate time to next block',
-                        value=est_time_to_next_block, inline=False)
+        embed.add_field(
+            name='Next block', value=est_time_to_next_block, inline=True)
 
     if found:
-        embed.add_field(name='Rank', value='%d' % rank, inline=False)
-        embed.add_field(name='Active Rank', value='%d' %
-                        active_rank, inline=False)
+        embed.add_field(name='Rank', value='%d' % rank, inline=True)
+        embed.add_field(
+            name='Active rank', value='%d' % active_rank, inline=True)
 
     return embed
 
 
 def build_rc_embed(wallet: str):
     """Build a resource-credits status embed for a wallet."""
-    from utils import make_embed
+    from utils import (
+        fmt_amount, fmt_pct, make_embed, mark_quoted, peakd_account,
+        set_source,
+    )
 
     rc = beem.rc.RC(hive_instance=get_hive_instance())
     comment_cost = rc.comment()
@@ -221,13 +227,16 @@ def build_rc_embed(wallet: str):
 
     current_pct = float(acc.get_rc_manabar()['current_pct'])
     embed = make_embed(
-        title='Hive Resource Credits for @%s' % wallet,
-        description='RC manabar is at %0.3f%%' % current_pct)
-    embed.add_field(name='Account Claims ', value='~ %d' %
-                    possible_accounts, inline=True)
-    embed.add_field(name='Comments/Posts', value='~ %d' %
-                    possible_comments, inline=True)
-    embed.add_field(name='Votes', value='~ %d' % possible_votes, inline=True)
-    embed.add_field(name='CustomJSONs', value='~ %d' %
-                    possible_jsons, inline=True)
-    return embed
+        title='Resource credits',
+        description='**%s**' % fmt_pct(current_pct))
+    set_source(embed, wallet, peakd_account(wallet))
+    embed.add_field(
+        name='Account claims', value=fmt_amount(possible_accounts, 0),
+        inline=True)
+    embed.add_field(
+        name='Comments', value=fmt_amount(possible_comments, 0), inline=True)
+    embed.add_field(
+        name='Votes', value=fmt_amount(possible_votes, 0), inline=True)
+    embed.add_field(
+        name='Custom JSON', value=fmt_amount(possible_jsons, 0), inline=True)
+    return mark_quoted(embed)
