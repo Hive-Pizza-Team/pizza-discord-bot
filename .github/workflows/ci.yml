@@ -23,8 +23,9 @@ jobs:
           flake8
           --select=E,W,F841,F811,F401,F821
           --ignore=E501,F403,F405
-          pizza-discord-bot.py utils.py utils_hive.py
-          utils_hiveengine.py config.py tests/
+          pizza-discord-bot.py cog_status.py utils.py utils_hive.py
+          utils_hiveengine.py utils_games.py utils_content.py
+          config.py tests/
 
   test:
     runs-on: ubuntu-latest

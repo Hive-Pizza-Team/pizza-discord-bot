@@ -20,6 +20,15 @@ def _install_stubs():
     beem_mod.Hive = MagicMock
     beem_mod.account = MagicMock()
     beem_mod.instance = MagicMock()
+    beem_mod.exceptions = types.ModuleType("beem.exceptions")
+
+    class AccountDoesNotExistsException(Exception):
+        pass
+
+    beem_mod.exceptions.AccountDoesNotExistsException = (
+        AccountDoesNotExistsException)
+    beem_mod.rc = types.ModuleType("beem.rc")
+    beem_mod.rc.RC = MagicMock
     sys.modules["beem"] = beem_mod
     sys.modules["beem.witness"] = types.ModuleType("beem.witness")
     sys.modules["beem.witness"].Witness = MagicMock
@@ -28,6 +37,8 @@ def _install_stubs():
     sys.modules["beem.market"].Market = MagicMock
     sys.modules["beem.instance"] = beem_mod.instance
     sys.modules["beem.account"] = beem_mod.account
+    sys.modules["beem.exceptions"] = beem_mod.exceptions
+    sys.modules["beem.rc"] = beem_mod.rc
 
     # -- hiveengine --
     he_mod = types.ModuleType("hiveengine")

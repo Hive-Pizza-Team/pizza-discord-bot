@@ -42,6 +42,55 @@ def make_embed(title: str = '', description: str = '',
     return embed
 
 
+_REFERRAL_LINKS = (
+    ('Hive Signup (1)', 'https://hive.pizza/hiveonboard'),
+    ('Hive Signup (2)', 'https://hive.pizza/ecency'),
+    ('dCrops', 'https://hive.pizza/dcrops'),
+    ('Exode', 'https://hive.pizza/exode'),
+    ('NFTShowroom', 'https://hive.pizza/nftshowroom'),
+    ('Rising Star', 'https://hive.pizza/risingstar'),
+    ('Splinterlands', 'https://hive.pizza/splinterlands'),
+    ('Terracore', 'https://hive.pizza/terracore'),
+)
+
+
+def build_links_embed() -> Embed:
+    """Build the Hive.Pizza referral-links embed."""
+    embed = make_embed(
+        title='Hive.Pizza links',
+        description='Please consider supporting Hive.Pizza '
+                    'by using these referral links.')
+    for name, url in _REFERRAL_LINKS:
+        embed.add_field(name=name, value=url, inline=False)
+    return embed
+
+
+def build_balance_embed(wallet: str, symbol: str,
+                        balances: Dict[str, float]) -> Embed:
+    """Build a Liquid/Staked/Delegation balance embed."""
+    balance = balances['balance']
+    staked = balances['staked']
+    delegation_in = balances['delegation_in']
+    delegation_out = balances['delegation_out']
+
+    embed = make_embed(
+        title='Balances for @%s' % wallet,
+        description='$%s' % symbol)
+    embed.add_field(name='Liquid', value='%0.3f' % (balance), inline=False)
+    embed.add_field(name='Staked', value='%0.3f' % (staked), inline=False)
+
+    if delegation_in > 0:
+        embed.add_field(name='Incoming Delegation', value='%0.3f' %
+                        (delegation_in), inline=False)
+    if delegation_out > 0:
+        embed.add_field(name='Outgoing Delegation', value='%0.3f' %
+                        (delegation_out), inline=False)
+
+    total = balance + staked + delegation_in - delegation_out
+    embed.add_field(name='Total', value='%0.3f' % (total), inline=False)
+    return embed
+
+
 def determine_native_token(ctx: Interaction,
                            default_token_name: str) -> str:
     """Return the default token symbol for this Discord server.

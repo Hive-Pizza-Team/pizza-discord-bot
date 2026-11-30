@@ -10,6 +10,24 @@ from utils_hiveengine import (
 )
 
 
+class TestDefaultInstances:
+    @patch('utils_hiveengine.get_hiveengine_market_instance')
+    def test_market_history_uses_default_market(self, mock_market_fn):
+        market = MagicMock()
+        mock_market_fn.return_value = market
+        market.get_trades_history.return_value = []
+        assert get_market_history('PIZZA') == []
+        mock_market_fn.assert_called_once()
+
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_wallet_balances_uses_default_api(self, mock_api_fn):
+        api = MagicMock()
+        mock_api_fn.return_value = api
+        api.find.return_value = []
+        assert get_wallet_balances('alice') == []
+        mock_api_fn.assert_called_once()
+
+
 class TestGetMarketHistory:
     def test_single_page(self):
         mock_market = MagicMock()
@@ -117,3 +135,71 @@ class TestGetInstances:
 
     def test_market_instance(self):
         assert get_hiveengine_market_instance() is not None
+
+
+class TestGetHeTokenBalance:
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_empty(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find_one.return_value = None
+        from utils_hiveengine import get_he_token_balance
+        result = get_he_token_balance('alice', 'PIZZA')
+        assert result == {
+            'balance': 0, 'staked': 0,
+            'delegation_in': 0, 'delegation_out': 0,
+        }
+
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_values(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find_one.return_value = [{
+            'balance': '10.5',
+            'stake': '20',
+            'delegationsIn': '1',
+            'delegationsOut': '2',
+        }]
+        from utils_hiveengine import get_he_token_balance
+        result = get_he_token_balance('alice', 'PIZZA')
+        assert result['balance'] == 10.5
+        assert result['staked'] == 20.0
+        assert result['delegation_in'] == 1.0
+        assert result['delegation_out'] == 2.0
+
+
+class TestGetHeWitnessRank:
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_rank(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find.return_value = [
+            {'account': 'a', 'approvalWeight': {'$numberDecimal': '3'}},
+            {'account': 'pizza-engine',
+             'approvalWeight': {'$numberDecimal': '1'}},
+        ]
+        from utils_hiveengine import get_he_witness_rank
+        assert get_he_witness_rank('pizza-engine') == 2
+
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_missing(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find.return_value = []
+        from utils_hiveengine import get_he_witness_rank
+        assert get_he_witness_rank('nobody') is None
+
+
+class TestBuildTokenomicsEmbed:
+    @patch('utils_hiveengine.get_token_holders')
+    def test_counts(self, mock_holders):
+        mock_holders.return_value = [
+            {'balance': '0', 'stake': '0'},
+            {'balance': '25', 'stake': '0'},
+            {'balance': '0', 'stake': '250'},
+            {'balance': '1500', 'stake': '0'},
+        ]
+        from utils_hiveengine import build_tokenomics_embed
+        embed = build_tokenomics_embed('pizza')
+        assert 'PIZZA' in embed.title
+        assert '0003 wallets hold >' in embed.description
