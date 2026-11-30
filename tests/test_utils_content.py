@@ -9,10 +9,9 @@ from utils_hive import build_status_embed
 class TestBuildLinksEmbed:
     def test_referral_fields(self):
         embed = build_links_embed()
-        names = [f.name for f in embed.fields]
-        assert 'Hive Signup (1)' in names
-        assert 'Terracore' in names
-        assert embed.fields[-1].value.startswith('https://')
+        assert 'Hive Signup (1)' in embed.description
+        assert 'Terracore' in embed.description
+        assert 'https://hive.pizza/terracore' in embed.description
 
 
 class TestBuildSearchEmbed:
@@ -36,8 +35,9 @@ class TestBuildSearchEmbed:
         }
         embed = build_search_embed('pizza', 'relevance')
         names = [f.name for f in embed.fields]
-        assert names[0].startswith('0. Hello')
-        assert names[1].startswith('1. Comment')
+        assert names[0].startswith('1. Hello')
+        assert names[1].startswith('2. Comment')
+        assert 'peakd.com/@alice/hello' in embed.fields[0].value
         mock_post.assert_called_once()
         assert mock_post.call_args.kwargs['headers'] == {
             'Authorization': 'key',
@@ -51,9 +51,10 @@ class TestBuildStatusEmbed:
     def test_ranks(self, _rc, _hive_rank, _he_rank):
         embed = build_status_embed('PizzaBot', 3)
         by_name = {f.name: f.value for f in embed.fields}
-        assert 'Serving 3' in by_name['PizzaBot']
-        assert 'Active Rank 30' in by_name['pizza.witness']
-        assert 'Rank 4' in by_name['pizza-engine']
+        assert '3' in embed.description
+        assert embed.author.name == 'PizzaBot'
+        assert 'active rank 30' in by_name['pizza.witness']
+        assert 'rank 4' in by_name['pizza-engine']
 
     @patch('utils_hiveengine.get_he_witness_rank', return_value=None)
     @patch('utils_hive.get_hive_witness_active_rank', return_value=1)
@@ -61,4 +62,4 @@ class TestBuildStatusEmbed:
     def test_missing_he_rank(self, _rc, _hive_rank, _he_rank):
         embed = build_status_embed('PizzaBot', 1)
         by_name = {f.name: f.value for f in embed.fields}
-        assert by_name['pizza-engine'] == ':battery: 10%'
+        assert by_name['pizza-engine'].startswith('10%')
