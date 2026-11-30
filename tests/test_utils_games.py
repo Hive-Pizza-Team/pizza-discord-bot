@@ -53,22 +53,15 @@ class TestBuildExodeCardsEmbed:
 
 
 class TestBuildRisingStarEmbed:
-    @patch('utils_games.requests.get')
-    def test_success(self, mock_get):
-        mock_get.return_value.json.return_value = [{
-            'name': 'carol',
-            'missionego': 10,
-            'totalnfts': 3,
-        }]
+    def test_deprecation_notice(self):
         embed = build_rising_star_embed('carol')
-        names = [f.name for f in embed.fields]
-        assert 'Mission Ego' in names
-        assert 'Total NFTs' in names
-        assert 'Name' not in names
+        assert 'unavailable' in embed.title.lower()
+        assert 'deprecated' in embed.description.lower()
+        by_name = {f.name: f.value for f in embed.fields}
+        assert by_name['Play Rising Star'].startswith('https://')
+        assert by_name['Requested player'] == 'carol'
 
-    @patch('utils_games.requests.get')
-    def test_invalid_json(self, mock_get):
-        import json as json_lib
-        mock_get.return_value.json.side_effect = (
-            json_lib.decoder.JSONDecodeError('err', '', 0))
-        assert build_rising_star_embed('nobody') is None
+    def test_deprecation_without_player(self):
+        embed = build_rising_star_embed()
+        names = [f.name for f in embed.fields]
+        assert 'Requested player' not in names
