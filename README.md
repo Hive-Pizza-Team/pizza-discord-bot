@@ -28,7 +28,7 @@ A Discord bot with Hive (https://hive.io) and Hive-Engine (https://hive-engine.c
 *  pools       <wallet>: Check Hive-Engine DIESEL Pool Balances for Wallet.
 *  price       <symbol>: Print Hive-Engine / CoinGecko market price info.
 *  rc          Print Hive resource credits info for wallet.
-*  rsplayer    <player>: Check Rising Star Player Stats.
+*  rsplayer    Deprecated: Rising Star public stats API is offline.
 *  search      Search for Hive content.
 *  sellbook    <symbol>: Check Hive-Engine sell book for token.
 *  sl          Player <player>: Check Splinterlands Player Stats.
