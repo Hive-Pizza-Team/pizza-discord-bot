@@ -390,23 +390,16 @@ async def exodecards(ctx: discord.Interaction, player: str):
 
 
 @bot.tree.command(
-    name="rsplayer", description="Check Rising Star Player Stats.")
+    name="rsplayer",
+    description="Deprecated: Rising Star public stats API is offline.")
 @app_commands.describe(
-    player="Name of player, i.e. thebeardflex."
+    player="Ignored; kept for compatibility."
 )
-async def rsplayer(ctx: discord.Interaction, player: str):
-    """<player>: Check Rising Star Player Stats."""
-    embed = build_rising_star_embed(player)
-    if embed is None:
-        await ctx.response.send_message(
-            'Error: unable to fetch risingstar data.')
-        return
+async def rsplayer(ctx: discord.Interaction, player: str = ''):
+    """Deprecated: Rising Star public stats API is offline."""
+    await ctx.response.send_message(
+        embed=build_rising_star_embed(player))
 
-    await ctx.response.send_message(embed=embed)
-
-
-@bot.tree.command(
-    name="links"
 
 @bot.tree.command(
     name="links",

@@ -63,32 +63,28 @@ def build_exode_cards_embed(player: str):
     return embed
 
 
-def build_rising_star_embed(player: str):
-    """Fetch Rising Star stats. Returns None if the API response is invalid."""
-    import json as json_lib
-    try:
-        profile = requests.get(
-            'https://www.risingstargame.com/playerstats.asp',
-            params={'player': player},
-            timeout=10,
-        ).json()[0]
-    except json_lib.decoder.JSONDecodeError:
-        return None
+RISING_STAR_URL = 'https://www.risingstargame.com/'
 
-    field_names = {
-        'Missionego': 'Mission Ego',
-        'Lessonskill': 'Lesson Skill',
-        'Totalnfts': 'Total NFTs',
-        'Cardsfans': 'Cards Fans',
-        'Cardskill': 'Cards Skill',
-        'Cardsluck': 'Cards Luck',
-        'Cardsim': 'Cards Income',
-    }
-    embed = make_embed(title='Rising Star Profile for @%s' % player)
-    for key in profile.keys():
-        if key == 'name':
-            continue
-        prettyname = field_names.get(key.title(), key.title())
+
+def build_rising_star_embed(player: str = ''):
+    """Return a deprecation notice for the removed Rising Star stats API."""
+    embed = make_embed(
+        title='Rising Star stats unavailable',
+        description=(
+            'The public Rising Star stats API (`playerstats.asp`) was '
+            'removed in the 2026 site rebuild and has no public '
+            'replacement. `/rsplayer` is deprecated.'
+        ),
+    )
+    embed.add_field(
+        name='Play Rising Star',
+        value=RISING_STAR_URL,
+        inline=False,
+    )
+    if player:
         embed.add_field(
-            name=prettyname, value=profile[key], inline=True)
+            name='Requested player',
+            value=player,
+            inline=False,
+        )
     return embed
