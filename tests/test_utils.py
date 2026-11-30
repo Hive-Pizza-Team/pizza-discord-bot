@@ -49,7 +49,8 @@ class TestDetermineNativeToken:
     THE_CARTEL = 975747909029093417
     HIVE_PIZZA = 818372276516683796
 
-    def _make_ctx(self, guild_id=None, guild_name=None, use_guild_object=False):
+    def _make_ctx(
+            self, guild_id=None, guild_name=None, use_guild_object=False):
         ctx = MagicMock()
         if use_guild_object:
             ctx.guild_id = None
@@ -72,7 +73,9 @@ class TestDetermineNativeToken:
         assert determine_native_token(ctx, 'PIZZA') == 'PIZZA'
 
     def test_guild_id_from_guild_object(self):
-        ctx = self._make_ctx(self.HIVE_BLOCKCHAIN, 'Hive Blockchain', use_guild_object=True)
+        ctx = self._make_ctx(
+            self.HIVE_BLOCKCHAIN, 'Hive Blockchain',
+            use_guild_object=True)
         assert determine_native_token(ctx, 'PIZZA') == 'HIVE'
 
     def test_missing_guild_object(self):
