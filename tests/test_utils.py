@@ -359,8 +359,9 @@ class TestGetTokenPriceHiveEngine:
         mock_token.return_value = MagicMock()  # Token exists
         mock_price.return_value = (0.35, 2.5, 1000000)
         mock_history.return_value = [{'price': '0.005'}]
-        mock_market.get_sell_book.return_value = [{'price': '0.006'}]
-        mock_market.get_buy_book.return_value = [{'price': '0.004'}]
+        market = mock_market.return_value
+        market.get_sell_book.return_value = [{'price': '0.006'}]
+        market.get_buy_book.return_value = [{'price': '0.004'}]
         mock_requests.return_value.json.return_value = [
             {'volumeToken': '1000', 'symbol': 'PIZZA', 'volumeHive': '500'}
         ]

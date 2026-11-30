@@ -10,6 +10,24 @@ from utils_hiveengine import (
 )
 
 
+class TestDefaultInstances:
+    @patch('utils_hiveengine.get_hiveengine_market_instance')
+    def test_market_history_uses_default_market(self, mock_market_fn):
+        market = MagicMock()
+        mock_market_fn.return_value = market
+        market.get_trades_history.return_value = []
+        assert get_market_history('PIZZA') == []
+        mock_market_fn.assert_called_once()
+
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_wallet_balances_uses_default_api(self, mock_api_fn):
+        api = MagicMock()
+        mock_api_fn.return_value = api
+        api.find.return_value = []
+        assert get_wallet_balances('alice') == []
+        mock_api_fn.assert_called_once()
+
+
 class TestGetMarketHistory:
     def test_single_page(self):
         mock_market = MagicMock()

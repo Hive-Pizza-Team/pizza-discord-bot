@@ -73,6 +73,48 @@ def get_hive_witness_active_rank(account: str) -> int:
     return active_rank
 
 
+_STATUS_ACCOUNTS = (
+    'pizza.witness',
+    'pizza-engine',
+    'pizza-dlux',
+    'pizza-rewards',
+    'hive.pizza',
+    'pizzabot',
+    'badge-912244',
+)
+
+
+def build_status_embed(bot_user: str, guild_count: int):
+    """Build the PizzaNet systems status embed."""
+    from utils import make_embed
+    from utils_hiveengine import get_he_witness_rank
+
+    embed = make_embed(
+        title='Hive Pizza Systems Status',
+        description='PizzaNet Systems are Operational. '
+                    ':green_circle:')
+    embed.add_field(
+        name=bot_user,
+        value='Serving %d Discord guilds.\n' % guild_count,
+        inline=False)
+
+    for account in _STATUS_ACCOUNTS:
+        current_pct = get_account_rc_pct(account)
+        extra_info = ''
+        if account == 'pizza.witness':
+            extra_info = ' | Active Rank %d' % (
+                get_hive_witness_active_rank(account))
+        if account == 'pizza-engine':
+            he_witness_rank = get_he_witness_rank('pizza-engine')
+            if he_witness_rank is not None:
+                extra_info = ' | Rank %d' % he_witness_rank
+        embed.add_field(
+            name=account,
+            value=':battery: %d%%%s' % (current_pct, extra_info),
+            inline=True)
+    return embed
+
+
 def get_latest_blog_link(name: str) -> str:
     """Return a PeakD link to the latest blog post, or an error string."""
     account = beem.account.Account(name)

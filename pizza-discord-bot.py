@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
 """Discord bot for Hive Pizza community."""
-import beem
-import discord
-from discord import app_commands
-from discord.ext import commands, tasks
-import hiveengine
 import json as json_lib
 import logging
 import os
-from dotenv import load_dotenv
 import random
-
-import requests
 import sys
 import traceback
-
 from typing import Literal, Optional
 
+import beem
+import discord
+import hiveengine
+from discord import app_commands
+from discord.ext import commands
+from dotenv import load_dotenv
 
-from config import load_config
+from config import (
+    COMMAND_PREFIX,
+    DEFAULT_DIESEL_POOL,
+    DEFAULT_GIF_CATEGORY,
+    DEFAULT_TOKEN_NAME,
+    load_config,
+)
+from cog_status import PizzaCog, update_bot_user_status
 from utils import (
     build_balance_embed,
+    build_links_embed,
     determine_native_token,
-    get_coin_price,
     get_token_price_he_cg,
-    make_embed,
 )
+from utils_content import build_search_embed
 from utils_games import (
     build_exode_cards_embed,
     build_rising_star_embed,
@@ -33,10 +37,9 @@ from utils_games import (
 )
 from utils_hive import (
     build_rc_embed,
+    build_status_embed,
     build_witness_embed,
-    get_account_rc_pct,
     get_hive_wallet_balances,
-    get_hive_witness_active_rank,
     get_latest_blog_link,
 )
 from utils_hiveengine import (
@@ -50,7 +53,6 @@ from utils_hiveengine import (
     build_tokenomics_embed,
     build_top10_embed,
     get_he_token_balance,
-    get_he_witness_rank,
 )
 
 load_dotenv()
@@ -62,57 +64,9 @@ _gif_data_path = os.path.join(os.path.dirname(__file__), 'data', 'gifs.json')
 with open(_gif_data_path) as _f:
     GIF_DATA = json_lib.load(_f)
 
-DEFAULT_TOKEN_NAME = 'PIZZA'
-DEFAULT_DIESEL_POOL = 'PIZZA:ONEUP'
-DEFAULT_GIF_CATEGORY = 'PIZZA'
-
-
-async def update_bot_user_status(bot):
-    """Update the bot's status."""
-    # last_price = float(
-    #     get_market_history(symbol=DEFAULT_TOKEN_NAME)[-1]['price'])
-    last_price_usd = round(get_coin_price()[0], 3)
-
-    # from datetime import datetime
-    # date_obj = datetime.fromisoformat('2025-11-19T13:00:00+00:00')
-    # now = datetime.now(date_obj.tzinfo)
-    # delta = date_obj - now
-    # days = delta.days
-    # seconds_remaining = delta.seconds
-    # hours = seconds_remaining // 3600
-    # minutes = (seconds_remaining % 3600) // 60
-    # seconds = (seconds_remaining % 60)
-
-    if bot:
-        # await bot.change_presence(
-        #     activity=discord.Game(
-        #         'HF28 ~ %dd %dh %dm %ds' % (days, hours, minutes, seconds)))
-        await bot.change_presence(
-            activity=discord.Game('HIVE ~ $%.3f' % last_price_usd))
-
 intents = discord.Intents.default()
-# intents.message_content = True
-bot = commands.Bot(command_prefix="!!!",
+bot = commands.Bot(command_prefix=COMMAND_PREFIX,
                    intents=intents)
-
-
-class PizzaCog(commands.Cog):
-    """This is a cog to peridiocally update the bot status."""
-
-    def __init__(self, bot):
-        """Constructor."""
-        self.price_check.start()
-        self.bot = bot
-
-    def cog_unload(self):
-        """Stop the task loop on shutdown."""
-        self.price_check.cancel()
-
-    @tasks.loop(minutes=16.0)
-    async def price_check(self):
-        """Task to run every N execution."""
-        if self.bot.user:
-            await update_bot_user_status(self.bot)
 
 
 # Bot commands
@@ -179,9 +133,10 @@ async def gif(ctx: discord.Interaction, category: str = ''):
     """Drop a random GIF! Or choose a category of gifs."""
 
     if category:
-        gif_set = GIF_DATA.get(category.lower(), GIF_DATA['pizza'])
+        gif_set = GIF_DATA.get(
+            category.lower(), GIF_DATA[DEFAULT_GIF_CATEGORY])
     else:
-        gif_set = GIF_DATA['pizza']
+        gif_set = GIF_DATA[DEFAULT_GIF_CATEGORY]
 
     gif_url = random.choice(gif_set)
     await ctx.response.send_message(gif_url)
@@ -406,28 +361,7 @@ async def rsplayer(ctx: discord.Interaction, player: str = ''):
     description="Use these links to support Hive.Pizza.")
 async def links(ctx: discord.Interaction):
     """Use these links to support Hive.Pizza."""
-    embed = make_embed(
-        title='Hive.Pizza links',
-        description='Please consider supporting Hive.Pizza '
-                    'by using these referral links.')
-    embed.add_field(name='Hive Signup (1)',
-                    value='https://hive.pizza/hiveonboard', inline=False)
-    embed.add_field(name='Hive Signup (2)',
-                    value='https://hive.pizza/ecency', inline=False)
-    embed.add_field(
-        name='dCrops', value='https://hive.pizza/dcrops', inline=False)
-    embed.add_field(
-        name='Exode', value='https://hive.pizza/exode', inline=False)
-    embed.add_field(name='NFTShowroom',
-                    value='https://hive.pizza/nftshowroom', inline=False)
-    embed.add_field(name='Rising Star',
-                    value='https://hive.pizza/risingstar', inline=False)
-    embed.add_field(name='Splinterlands',
-                    value='https://hive.pizza/splinterlands', inline=False)
-    embed.add_field(name='Terracore',
-                    value='https://hive.pizza/terracore', inline=False)
-
-    await ctx.response.send_message(embed=embed)
+    await ctx.response.send_message(embed=build_links_embed())
 
 
 @bot.tree.command(
@@ -445,36 +379,8 @@ async def rc(ctx: commands.Context, wallet: str):
 @bot.tree.command(name="status", description="Print bot's status information.")
 async def status(ctx: discord.Interaction):
     """Print bot's status information."""
-
-    accounts = ['pizza.witness', 'pizza-engine']
-    accounts += ['pizza-dlux', 'pizza-rewards', 'hive.pizza', 'pizzabot']
-    accounts += ['badge-912244']
-
-    embed = make_embed(
-        title='Hive Pizza Systems Status',
-        description='PizzaNet Systems are Operational. '
-                    ':green_circle:')
-
-    embed.add_field(name=bot.user, value='Serving %d Discord guilds.\n' % (
-        len(bot.guilds)), inline=False)
-
-    for account in accounts:
-        current_pct = get_account_rc_pct(account)
-        extra_info = ''
-
-        if account == 'pizza.witness':
-            extra_info = ' | Active Rank %d' % get_hive_witness_active_rank(
-                account)
-
-        if account == 'pizza-engine':
-            he_witness_rank = get_he_witness_rank('pizza-engine')
-            if he_witness_rank is not None:
-                extra_info = ' | Rank %d' % he_witness_rank
-
-        embed.add_field(name=account, value=':battery: %d%%%s' %
-                        (current_pct, extra_info), inline=True)
-
-    await ctx.response.send_message(embed=embed)
+    await ctx.response.send_message(embed=build_status_embed(
+        bot.user, len(bot.guilds)))
 
 
 @bot.tree.command(name="blog", description="Link to latest post from blog.")
@@ -496,36 +402,8 @@ async def search(
         query: str,
         sort: str = 'relevance'):
     """Search for Hive content."""
-    HIVESEARCHER_URL = 'https://api.hivesearcher.com/search'
-    cfg = load_config()
-
-    headers = {'Authorization': cfg.hivesearcher_api_key}
-
-    response = requests.post(
-        HIVESEARCHER_URL,
-        json={"q": query, "sort": sort},
-        headers=headers,
-        timeout=10,
-    ).json()
-    results = response['results']
-
-    embed = make_embed(
-        title='Hive Content Search Results from HiveSearcher',
-        description='Showing 10 results for %s, sorted by %s\n'
-                    % (query, sort))
-    for result in results[0:10]:
-        if result['title']:
-            message = 'by %s. <https://peakd.com/@%s/%s>\n' % (
-                result['author'], result['author'], result['permlink'])
-            embed.add_field(name='%d. %s' % (results.index(
-                result), result['title']), value=message, inline=False)
-        else:
-            message = 'by %s. <https://peakd.com/@%s/%s>\n' % (
-                result['author'], result['author'], result['permlink'])
-            embed.add_field(name='%d. %s' % (results.index(
-                result), 'Comment'), value=message, inline=False)
-
-    await ctx.response.send_message(embed=embed)
+    await ctx.response.send_message(
+        embed=build_search_embed(query, sort))
 
 
 @bot.command()
@@ -598,10 +476,6 @@ async def on_ready():
     await update_bot_user_status(bot)
 
     PizzaCog(bot)
-
-    # bot.tree.clear_commands(guild=None, type=None)
-    # await bot.tree.sync()
-    # await bot.tree.sync(guild=None)
 
     await bot.tree.sync(guild=None)
 

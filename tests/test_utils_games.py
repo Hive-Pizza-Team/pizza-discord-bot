@@ -31,6 +31,14 @@ class TestBuildSplinterlandsEmbed:
         assert embed.fields[0].name.endswith('..')
         assert embed.fields[0].value.endswith('..')
 
+    @patch('utils_games.requests.get')
+    def test_stops_at_field_limit(self, mock_get):
+        mock_get.return_value.json.return_value = {
+            'field_%02d' % i: i for i in range(30)
+        }
+        embed = build_splinterlands_embed('alice')
+        assert len(embed.fields) == 25
+
 
 class TestBuildExodeCardsEmbed:
     @patch('utils_games.requests.get')

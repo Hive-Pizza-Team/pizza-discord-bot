@@ -5,6 +5,12 @@ from typing import Tuple
 
 from dotenv import load_dotenv
 
+DEFAULT_TOKEN_NAME = 'PIZZA'
+DEFAULT_DIESEL_POOL = 'PIZZA:ONEUP'
+DEFAULT_GIF_CATEGORY = 'pizza'
+COMMAND_PREFIX = '!!!'
+STATUS_REFRESH_MINUTES = 16.0
+
 
 @dataclass(frozen=True)
 class Config:

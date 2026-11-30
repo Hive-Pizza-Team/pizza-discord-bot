@@ -51,6 +51,89 @@ class TestBuildWitnessEmbed:
         assert 'Missed Blocks' in names
         assert 'Rank' in names
 
+    def _embed_with_eta(self, config, virtual_time, active_before=21):
+        hive = MagicMock()
+        hive.get_config.return_value = config
+        hive.get_witness_schedule.return_value = {
+            'num_scheduled_witnesses': 1,
+            'current_virtual_time': '0',
+        }
+        witness = MagicMock()
+        witness.__getitem__.side_effect = lambda k: 'slow.witness'
+        witness.json.return_value = {
+            'running_version': '1.0',
+            'total_missed': 0,
+            'virtual_scheduled_time': str(virtual_time),
+        }
+        others = []
+        for _ in range(active_before):
+            w = MagicMock(is_active=True)
+            w.__getitem__.side_effect = lambda k: 'other'
+            others.append(w)
+        target = MagicMock(is_active=True)
+        target.__getitem__.side_effect = lambda k: 'slow.witness'
+        ranked = MagicMock()
+        ranked.__iter__.return_value = iter(others + [target])
+        ranked.get_votes_sum.return_value = 0
+        return hive, witness, ranked
+
+    @patch('utils_hive.WitnessesRankedByVote')
+    @patch('utils_hive.Witness')
+    @patch('utils_hive.get_hive_instance')
+    def test_eta_days(self, mock_get_hive, mock_witness_cls, mock_ranked):
+        hive, witness, ranked = self._embed_with_eta(
+            {'VIRTUAL_SCHEDULE_LAP_LENGTH2': '1'}, 30000)
+        mock_get_hive.return_value = hive
+        mock_witness_cls.return_value = witness
+        mock_ranked.return_value = ranked
+        embed = build_witness_embed('slow.witness')
+        eta = next(
+            f for f in embed.fields
+            if f.name == 'Estimate time to next block')
+        assert 'days' in eta.value
+
+    @patch('utils_hive.WitnessesRankedByVote')
+    @patch('utils_hive.Witness')
+    @patch('utils_hive.get_hive_instance')
+    def test_eta_hours(self, mock_get_hive, mock_witness_cls, mock_ranked):
+        hive, witness, ranked = self._embed_with_eta(
+            {'STEEM_VIRTUAL_SCHEDULE_LAP_LENGTH2': '1'}, 2000)
+        mock_get_hive.return_value = hive
+        mock_witness_cls.return_value = witness
+        mock_ranked.return_value = ranked
+        embed = build_witness_embed('slow.witness')
+        eta = next(
+            f for f in embed.fields
+            if f.name == 'Estimate time to next block')
+        assert 'hours' in eta.value
+
+    @patch('utils_hive.WitnessesRankedByVote')
+    @patch('utils_hive.Witness')
+    @patch('utils_hive.get_hive_instance')
+    def test_eta_minutes_and_seconds(
+            self, mock_get_hive, mock_witness_cls, mock_ranked):
+        hive, witness, ranked = self._embed_with_eta(
+            {'HIVE_VIRTUAL_SCHEDULE_LAP_LENGTH2': '1'}, 100)
+        mock_get_hive.return_value = hive
+        mock_witness_cls.return_value = witness
+        mock_ranked.return_value = ranked
+        embed = build_witness_embed('slow.witness')
+        eta = next(
+            f for f in embed.fields
+            if f.name == 'Estimate time to next block')
+        assert 'minutes' in eta.value
+
+        hive, witness, ranked = self._embed_with_eta(
+            {'HIVE_VIRTUAL_SCHEDULE_LAP_LENGTH2': '1'}, 1)
+        mock_get_hive.return_value = hive
+        mock_witness_cls.return_value = witness
+        mock_ranked.return_value = ranked
+        embed = build_witness_embed('slow.witness')
+        eta = next(
+            f for f in embed.fields
+            if f.name == 'Estimate time to next block')
+        assert 'seconds' in eta.value
+
 
 class TestBuildRcEmbed:
     @patch('utils_hive.beem.account.Account')
@@ -146,6 +229,21 @@ class TestBuildHewitnessEmbed:
         names = [f.name for f in embed.fields]
         assert 'Rank' in names
         assert 'enabled' in names
+
+    @patch('utils_hiveengine.get_hiveengine_instance')
+    def test_skips_other_accounts(self, mock_get_api):
+        mock_api = MagicMock()
+        mock_get_api.return_value = mock_api
+        mock_api.find.return_value = [
+            {'account': 'other',
+             'approvalWeight': {'$numberDecimal': '9'}},
+            {'account': 'pizza-engine',
+             'approvalWeight': {'$numberDecimal': '1'},
+             'enabled': True},
+        ]
+        embed = build_hewitness_embed('pizza-engine')
+        assert embed.fields[0].name == 'Rank'
+        assert embed.fields[0].value == '2'
 
     @patch('utils_hiveengine.get_hiveengine_instance')
     def test_empty(self, mock_get_api):
